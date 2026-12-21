@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Krikbuzz Live</title>
+<style>
+*{box-sizing:border-box;font-family:system-ui,Arial}
+body{margin:0;background:#0f172a;color:white}
+header{background:#dc2626;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:10}
+header b{font-size:20px}
+header button{background:white;color:#dc2626;border:0;padding:7px 12px;border-radius:20px;font-weight:700;cursor:pointer}
+.container{max-width:520px;margin:auto;padding:12px;padding-bottom:80px}
+.card{background:#1e293b;border-radius:16px;padding:16px;margin-bottom:12px}
+.score{font-size:42px;font-weight:900}
+.rr{color:#facc15;font-weight:700}
+.ball{width:32px;height:32px;border-radius:50%;background:#334155;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;margin:2px}
+.ball.four{background:#16a34a}.ball.six{background:#7c3aed}.ball.w{background:#dc2626}
+.pill{flex:1;padding:12px;border:0;border-radius:12px;font-weight:800;cursor:pointer;background:#334155;color:white}
+.pill.active{background:#facc15;color:black}
+input,select{width:100%;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:white;margin:6px 0}
+.btn{width:100%;padding:12px;background:#dc2626;border:0;color:white;border-radius:12px;font-weight:800;cursor:pointer;margin-top:8px}
+.chatmsg{background:#0f172a;padding:8px 10px;border-radius:10px;margin:6px 0;font-size:14px}
+.chatmsg b{color:#facc15}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tabs button{flex:1;padding:10px;border-radius:10px;border:0;background:#334155;color:white;font-weight:700}
+.tabs button.active{background:white;color:black}
+.hidden{display:none}
+.commentary{font-size:14px;line-height:1.5;border-left:3px solid #facc15;padding-left:10px;margin:8px 0;color:#e2e8f0}
+.live-dot{width:10px;height:10px;background:#22c55e;border-radius:50%;display:inline-block;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.3}}
+</style>
+</head>
+<body>
+<header><b>🏏 Krikbuzz Live</b><span id="userLabel"></span><button id="logoutBtn" onclick="logout()">Login</button></header>
+
+<div class="container">
+
+<!-- AUTH -->
+<div class="card" id="authCard">
+<h3>Login / Signup</h3>
+<input id="username" placeholder="Username - jaise jensi123">
+<input id="password" type="password" placeholder="Password">
+<select id="role"><option value="fan">Fan</option><option value="admin">Admin</option></select>
+<button class="btn" onclick="doAuth('signup')">Signup</button>
+<button class="btn" style="background:#16a34a" onclick="doAuth('login')">Login</button>
+<p style="font-size:12px;color:#94a3b8">Admin se hi manual ball daal sakte ho. Fan se prediction + chat.</p>
+</div>
+
+<!-- SCORE -->
+<div class="card">
+<div><span class="live-dot"></span> LIVE • India vs Australia • Match: demo</div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
+<div><div style="font-size:18px;font-weight:800">India</div><div class="score" id="score">0/0</div></div>
+<div style="text-align:right"><div id="overs">Overs: 0.0</div><div class="rr" id="rr">RR: 0.00</div><div id="lastBall" style="font-size:13px;color:#cbd5e1"></div></div>
+</div>
+<div id="thisOver" style="margin-top:10px"></div>
+<div id="lastCommentary" class="commentary">Match shuru hone wala hai... Har 3 sec me ek ball aayegi.</div>
+<div style="font-size:12px;color:#94a3b8" id="wsStatus">Connecting...</div>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+<button id="tabBtn-ball" class="active" onclick="showTab('ball')">Ball-by-Ball</button>
+<button id="tabBtn-pred" onclick="showTab('pred')">Predict</button>
+<button id="tabBtn-chat" onclick="showTab('chat')">Chat</button>
+<button id="tabBtn-ask" onclick="showTab('ask')">Ask AI</button>
+</div>
+
+<!-- BALL -->
+<div class="card" id="tab-ball">
+<h3>Ball-by-Ball</h3>
+<div id="ballList"></div>
+</div>
+
+<!-- PREDICT -->
+<div class="card hidden" id="tab-pred">
+<h3>🎯 Predict Next Over Runs</h3>
+<p id="predOver" style="color:#facc15"></p>
+<div style="display:flex;gap:8px">
+<button class="pill" data-bucket="0-5" onclick="selectBucket(this,'0-5')">0-5</button>
+<button class="pill" data-bucket="6-10" onclick="selectBucket(this,'6-10')">6-10</button>
+<button class="pill" data-bucket="11+" onclick="selectBucket(this,'11+')">11+</button>
+</div>
+<button class="btn" onclick="submitPrediction()">Submit Prediction</button>
+<p id="predMsg" style="font-size:13px"></p>
+<h4>🏆 Leaderboard</h4>
+<div id="leaderboard">Loading...</div>
+</div>
+
+<!-- CHAT -->
+<div class="card hidden" id="tab-chat">
+<h3>💬 Live Chat</h3>
+<div id="chatList" style="max-height:250px;overflow:auto"></div>
+<input id="chatInput" placeholder="Kuch likho... gaali mat dena, block ho jayega">
+<button class="btn" onclick="sendChat()">Send (5 / 10 sec)</button>
+<p style="font-size:11px;color:#94a3b8">Toxic msg pe 422 error aayega - ye unke test me check hoga.</p>
+</div>
+
+<!-- ASK -->
+<div class="card hidden" id="tab-ask">
+<h3>🤖 Ask the Match</h3>
+<input id="askInput" placeholder="Jaise: Who is top scorer? / What is score?">
+<button class="btn" style="background:#7c3aed" onclick="askAI()">Ask AI</button>
+<div id="askAns" class="commentary"></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+<button class="pill" onclick="quickAsk('What is the score?')">Score?</button>
+<button class="pill" onclick="quickAsk('Who is top scorer?')">Top Scorer?</button>
+<button class="pill" onclick="quickAsk('How many wickets?')">Wickets?</button>
+</div>
+</div>
+
+<!-- ADMIN -->
+<div class="card" id="adminCard" style="display:none">
+<h3>🛠️ Admin - Manual Ball</h3>
+<input id="adminRuns" type="number" placeholder="Runs - 0,1,4,6" value="1">
+<label><input type="checkbox" id="adminWicket" style="width:auto"> Wicket?</label>
+<button class="btn" style="background:#ea580c" onclick="addBall()">Add Ball</button>
+</div>
+
+</div>
+
+<script>
+const API = location.origin;
+let token = localStorage.getItem('token') || '';
+let user = JSON.parse(localStorage.getItem('user') || 'null');
+let selectedBucket = '6-10';
+let lastSeq = 0;
+let ws;
+
+function updateAuthUI(){
+  if(user){
+    document.getElementById('userLabel').innerText = user.username + ' ('+user.role+')';
+    document.getElementById('logoutBtn').innerText = 'Logout';
+    document.getElementById('authCard').style.display='none';
+    if(user.role==='admin') document.getElementById('adminCard').style.display='block';
+  } else {
+    document.getElementById('userLabel').innerText='';
+    document.getElementById('logoutBtn').innerText='Login';
+    document.getElementById('authCard').style.display='block';
+  }
+}
+async function doAuth(mode){
+  const username=document.getElementById('username').value.trim();
+  const password=document.getElementById('password').value.trim();
+  const role=document.getElementById('role').value;
+  if(!username||!password) return alert('Username + password dalo');
+  const res=await fetch(`${API}/api/auth/${mode}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password,role})});
+  const data=await res.json();
+  if(!res.ok) return alert(data.error||'Failed');
+  token=data.token; user=data.user;
+  localStorage.setItem('token',token); localStorage.setItem('user',JSON.stringify(user));
+  updateAuthUI(); alert('Welcome '+user.username+'!');
+}
+function logout(){ localStorage.clear(); token=''; user=null; location.reload(); }
+
+function showTab(name){
+  ['ball','pred','chat','ask'].forEach(t=>{
+    document.getElementById('tab-'+t).classList.toggle('hidden', t!==name);
+    document.getElementById('tabBtn-'+t).classList.toggle('active', t===name);
+  });
+  if(name==='pred') loadLeaderboard();
+  if(name==='chat') loadChat();
+}
+
+function renderBall(b){
+  document.getElementById('score').innerText = b.score || `${b.totalRuns}/${b.wickets}`;
+  document.getElementById('overs').innerText = 'Overs: ' + b.overs;
+  document.getElementById('rr').innerText = 'RR: ' + b.runRate;
+  document.getElementById('lastBall').innerText = `Last: Over ${b.over}.${b.ballInOver} - ${b.batsman} ${b.runs} run`;
+  document.getElementById('lastCommentary').innerText = b.commentary;
+  lastSeq = Math.max(lastSeq, b.seq);
+  // This over pills
+  const el=document.createElement('span');
+  el.className='ball'+(b.runs===4?' four':b.runs===6?' six':b.isWicket?' w':'');
+  el.innerText = b.isWicket ? 'W' : b.runs;
+  document.getElementById('thisOver').appendChild(el);
+  // List
+  const div=document.createElement('div');
+  div.className='commentary';
+  div.innerHTML=`<b>${b.over}.${b.ballInOver} - ${b.bowler} to ${batsmanName(b)}</b> • ${b.runs} run ${b.isWicket? '• WICKET!':''}<br>${b.commentary}`;
+  document.getElementById('ballList').prepend(div);
+}
+function batsmanName(b){ return b.batsman || 'Batsman'; }
+
+function connectWS(){
+  const proto = location.protocol==='https:'?'wss:':'ws:';
+  ws = new WebSocket(`${proto}//${location.host}/ws?matchId=demo&since=${lastSeq}`);
+  ws.onopen=()=> document.getElementById('wsStatus').innerText='✅ Live Connected - WS working';
+  ws.onmessage=(e)=>{
+    const d=JSON.parse(e.data);
+    if(d.type==='ball') renderBall(d);
+    if(d.type==='chat') addChatMsg(d);
+  };
+  ws.onclose=()=>{
+    document.getElementById('wsStatus').innerText='Reconnecting... (missed balls wapas aayengi)';
+    setTimeout(connectWS, 1000);
+  };
+}
+
+function selectBucket(btn, b){
+  selectedBucket=b;
+  document.querySelectorAll('.pill[data-bucket]').forEach(x=>x.classList.remove('active'));
+  btn.classList.add('active');
+}
+async function submitPrediction(){
+  if(!token) return alert('Pehle login karo');
+  const currentOver = Math.floor(lastSeq/6)+1;
+  const res=await fetch(`${API}/api/matches/demo/predictions`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({over: currentOver, bucket: selectedBucket})});
+  const data=await res.json();
+  document.getElementById('predMsg').innerText = res.ok ? `✅ Prediction saved for Over ${currentOver}: ${selectedBucket}` : '❌ '+ (data.error||'Failed');
+  loadLeaderboard();
+}
+async function loadLeaderboard(){
+  const res=await fetch(`${API}/api/matches/demo/leaderboard`);
+  const data=await res.json();
+  document.getElementById('leaderboard').innerHTML = data.length ? data.map((u,i)=>`<div>${i+1}. <b>${u.username}</b> - ${u.points} pts (${u.correct} correct)</div>`).join('') : 'Abhi koi prediction nahi';
+  const currentOver = Math.floor(lastSeq/6)+1;
+  document.getElementById('predOver').innerText = `Predicting for Over ${currentOver} • Sahi pe 10 pts, paas wale pe 3 pts`;
+}
+async function sendChat(){
+  if(!token) return alert('Pehle login karo');
+  const message=document.getElementById('chatInput').value.trim();
+  if(!message) return;
+  const res=await fetch(`${API}/api/matches/demo/chat`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({message})});
+  const data=await res.json();
+  if(!res.ok) return alert('❌ '+data.error);
+  document.getElementById('chatInput').value='';
+}
+function addChatMsg(m){
+  const div=document.createElement('div');
+  div.className='chatmsg'; div.innerHTML=`<b>${m.username}:</b> ${m.message}`;
+  document.getElementById('chatList').appendChild(div);
+}
+async function loadChat(){
+  const res=await fetch(`${API}/api/matches/demo/chat`);
+  const data=await res.json();
+  document.getElementById('chatList').innerHTML='';
+  data.forEach(addChatMsg);
+}
+async function askAI(){
+  if(!token) return alert('Pehle login karo');
+  const question=document.getElementById('askInput').value.trim() || 'What is the score?';
+  const res=await fetch(`${API}/api/matches/demo/ask`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({question})});
+  const data=await res.json();
+  document.getElementById('askAns').innerText = data.answer || data.error;
+}
+function quickAsk(q){ document.getElementById('askInput').value=q; askAI(); }
+async function addBall(){
+  const runs=parseInt(document.getElementById('adminRuns').value||'1');
+  const isWicket=document.getElementById('adminWicket').checked;
+  const res=await fetch(`${API}/api/matches/demo/balls`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({runs,isWicket})});
+  const data=await res.json();
+  if(!res.ok) alert(data.error);
+}
+
+updateAuthUI();
+connectWS();
+loadLeaderboard();
+loadChat();
+// Poll as backup if WS fails
+setInterval(async()=>{
+  const res=await fetch(`${API}/api/matches/demo/balls?since=${lastSeq}`);
+  const balls=await res.json();
+  balls.forEach(b=>renderBall({ ...b, score:`${b.totalRuns||''}`, overs: b.over }));
+}, 5000);
+</script>
+</body>
+</html>
